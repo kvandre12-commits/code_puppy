@@ -1,7 +1,11 @@
 import os
 import sys
 
-from code_puppy.callbacks import on_register_agent_tools, on_register_tools
+from code_puppy.callbacks import (
+    on_filter_agent_tools,
+    on_register_agent_tools,
+    on_register_tools,
+)
 from code_puppy.messaging import emit_warning
 from code_puppy.tools.agent_tools import register_list_agents
 from code_puppy.tools.subagent_invocation import (
@@ -269,6 +273,10 @@ def register_tools_for_agent(
                 merged.append(extra)
                 seen.add(extra)
         tool_names = merged
+
+    # Let policy plugins curate the merged surface without changing registration.
+    # Specialized tools remain in TOOL_REGISTRY and can be restored by policy.
+    tool_names = on_filter_agent_tools(agent_name, tool_names)
 
     # Expand compound tools (e.g. "edit_file" → three individual tools)
     expanded_tools: list[str] = []

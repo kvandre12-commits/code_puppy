@@ -4,12 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "code-puppy"
-version = "0.0.710"
+version = "0.0.721"
 description = "Code generation agent"
 readme = "README.md"
 requires-python = ">=3.11,<3.15"
 dependencies = [
-    "pydantic-ai-slim==1.56.0",
+    "pydantic-ai-slim[mcp,openai]==1.56.0",
+    "openai>=1.99.1",
     "typer>=0.12.0",
     "httpx[http2]>=0.24.1",
     "requests>=2.28.0",
@@ -51,8 +52,8 @@ browser = ["playwright>=1.40.0"]
 durable = ["dbos>=2.11.0"]
 fuzzy = ["rapidfuzz>=3.13.0"]
 images = ["Pillow>=10.0.0"]
-mcp = ["mcp>=1.9.4"]
-openai = ["openai>=1.99.1", "pydantic-ai-slim[openai]==1.56.0"]
+mcp = []
+openai = []
 search = ["ripgrep==14.1.0"]
 computer-use = [
     "pyobjc-framework-ApplicationServices>=10.3; sys_platform == 'darwin'",
