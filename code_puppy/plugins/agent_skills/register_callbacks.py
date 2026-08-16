@@ -56,6 +56,9 @@ def _inject_skills_into_prompt(
 
     This is registered with the 'get_model_system_prompt' callback phase.
     """
+    if model_name == "sharpedge-coder":
+        return None
+
     skills_section = _get_skills_prompt_section()
 
     if not skills_section:

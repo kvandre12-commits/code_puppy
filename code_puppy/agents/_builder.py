@@ -543,9 +543,13 @@ def _assemble_instructions(agent: Any, resolved_model_name: str) -> str:
     )
 
     instructions = agent.get_full_system_prompt()
-    puppy_rules = load_puppy_rules()
-    if puppy_rules:
-        instructions += f"\n{puppy_rules}"
+
+    # Lean local-inference agents should not ingest the full Code Puppy
+    # contributor/development rules on every turn.
+    if getattr(agent, "name", None) != "sharpedge-local":
+        puppy_rules = load_puppy_rules()
+        if puppy_rules:
+            instructions += f"\n{puppy_rules}"
 
     if has_extended_thinking_active(resolved_model_name):
         instructions += EXTENDED_THINKING_PROMPT_NOTE

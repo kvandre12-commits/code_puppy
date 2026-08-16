@@ -190,9 +190,15 @@ class BaseAgent(ABC):
         from code_puppy import callbacks
 
         prompt = self.get_system_prompt()
-        prompt_additions = callbacks.on_load_prompt()
-        if prompt_additions:
-            prompt += "\n" + "\n".join(prompt_additions)
+
+        # Lean local inference should not automatically ingest global
+        # runtime prompt fragments such as Puppy Kennel memory and
+        # skill-namespace summaries on every turn.
+        if self.name != "sharpedge-local":
+            prompt_additions = callbacks.on_load_prompt()
+            if prompt_additions:
+                prompt += "\n" + "\n".join(prompt_additions)
+
         full_prompt = prompt + self.get_identity_prompt()
         if self._runtime_prompt_cache_enabled:
             self._runtime_full_system_prompt = full_prompt
