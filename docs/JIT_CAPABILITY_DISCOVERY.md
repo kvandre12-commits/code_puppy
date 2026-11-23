@@ -119,6 +119,43 @@ ready and both CDP-backed DOM classes as blocked while no ADB device was
 connected. The resolver therefore exposes handoff and honestly refuses deeper
 DOM semantics in the current state.
 
+## Model-boundary measurement
+
+Run the offline benchmark with the existing environment:
+
+```bash
+python scripts/measure_jit_capability_surface.py \
+  --output evidence/benchmarks/jit-capability-model-boundary-20261123.json
+```
+
+It loads repository built-in plugins under an isolated empty configuration,
+captures the `function_tools` records handed to a scripted model, sorts and
+serializes those records as canonical JSON, and counts them with the installed
+`tiktoken` `o200k_base` encoding.
+
+| State | Tools | Droid tools | Schema bytes | Tokenizer-counted schema tokens |
+|---|---:|---:|---:|---:|
+| Full ambient | 223 | 146 | 111,637 | 25,614 |
+| JIT permanent | 78 | 1 | 51,399 | 11,630 |
+| URL handoff resolved | 80 | 3 | 52,525 | 11,889 |
+| Released | 78 | 1 | 51,399 | 11,630 |
+
+Relative to the full ambient surface, the permanent JIT surface removes 145
+tools (65.02%), 60,238 canonical schema bytes (53.96%), and 13,984
+`o200k_base` tokens (54.60%). Resolving URL handoff adds only the two routed
+native tools. Releasing the capability restores the exact permanent-surface
+schema hash and token count.
+
+This is an exact tokenizer count for the canonical model-boundary tool records.
+It is **not** provider billing, total request tokens, cache behavior, latency, or
+a claim that every provider serializes tool definitions identically.
+
+Published receipt SHA-256:
+
+```text
+b5cb4d2ad6b3c8200ca36398cb6a4a1db22a58c7f30e01925c410aa0cd1ff9ac
+```
+
 ## Deliberate limits
 
 This is a vertical slice, not the whole capability empire:
