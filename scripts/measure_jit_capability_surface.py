@@ -64,7 +64,6 @@ def measure_tools(label: str, function_tools: list[Any]) -> dict[str, Any]:
         "canonical_schema_sha256": hashlib.sha256(payload).hexdigest(),
         "canonical_schema_tokens": tokens,
         "tokenizer": tokenizer,
-        "tool_names": names,
         "droid_tool_names": droid_names,
     }
 

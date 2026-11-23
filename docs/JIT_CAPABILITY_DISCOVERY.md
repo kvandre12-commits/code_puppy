@@ -153,7 +153,7 @@ a claim that every provider serializes tool definitions identically.
 Published receipt SHA-256:
 
 ```text
-b5cb4d2ad6b3c8200ca36398cb6a4a1db22a58c7f30e01925c410aa0cd1ff9ac
+088a5b2f230001085a4ffbf1d5a514fb891c3c49c6f226ea2d062a5080a45162
 ```
 
 ## Deliberate limits
