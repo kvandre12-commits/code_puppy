@@ -5,12 +5,12 @@ from __future__ import annotations
 import shlex
 
 from . import (
+    android_execution,
     authority_check,
     authority_grant_create,
     authority_grant_create_plan,
     authority_grant_draft,
     authority_grants,
-    android_execution,
     authority_validator,
     browser_execution,
     command_formatters,
@@ -21,6 +21,7 @@ from . import (
     memory_mutation_coordinator,
     memory_recall_execution,
     noop_execution,
+    resume_priming,
     runtime_candidates,
     selection_policy,
     store,
@@ -66,6 +67,7 @@ def help_text() -> str:
         [
             "Project runtime commands:",
             "  /project validate",
+            "  /project resume-brief",
             "  /project authority grants",
             f"  /project authority grant-draft [--effect {effect_specs.choices_text()}]",
             "  /project authority validate",
@@ -353,6 +355,12 @@ def _handle_validate(parts: list[str]) -> str:
     return validator.format_report(validator.validate_state())
 
 
+def _handle_resume_brief(parts: list[str]) -> str:
+    if parts:
+        raise ValueError("resume-brief does not accept arguments")
+    return resume_priming.format_resume_command()
+
+
 def _handle_run_status(parts: list[str]) -> str:
     status = _pop_flag(parts, "--status")
     if len(parts) > 1:
@@ -402,6 +410,8 @@ def dispatch(parts: list[str]) -> str:
         return help_text()
     if parts[0] == "validate":
         return _handle_validate(parts[1:])
+    if parts[0] == "resume-brief":
+        return _handle_resume_brief(parts[1:])
     if len(parts) < 2:
         return help_text()
     if parts[0] == "event":
