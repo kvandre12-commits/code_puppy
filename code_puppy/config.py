@@ -61,6 +61,10 @@ AUTOSAVE_DIR = os.path.join(CACHE_DIR, "autosaves")
 # State files (XDG_STATE_HOME)
 COMMAND_HISTORY_FILE = os.path.join(STATE_DIR, "command_history.txt")
 
+# grep tool: maximum matches returned (mirrors ripgrep --max-count 50 in the
+# local path and the cap in the backend-composed path).
+GREP_MAX_MATCHES_DEFAULT = 50
+
 
 def get_subagent_verbose() -> bool:
     """Return True if sub-agent verbose output is enabled (default False).

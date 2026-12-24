@@ -1,4 +1,5 @@
 import asyncio
+import contextvars
 import fnmatch
 import hashlib
 import os
@@ -71,6 +72,40 @@ def _stdin_supports_interactive_approval() -> bool:
         return bool(isatty())
     except Exception:
         return False
+
+
+# =============================================================================
+# Pluggable approval backend
+# =============================================================================
+# Frontends without stdin (GUI/web/ACP editor) would otherwise fail closed.
+# An embedder registers a sync ``ApprovalBackend`` callable, which takes
+# precedence over stdin in BOTH sync and async paths (async runs it in a
+# worker thread to avoid bridging event loops).
+
+ApprovalBackend = Callable[[str, str, Optional[str]], Tuple[bool, Optional[str]]]
+_APPROVAL_BACKEND: Optional[ApprovalBackend] = None
+
+
+def set_approval_backend(backend: Optional[ApprovalBackend]) -> None:
+    """Install (or clear, with ``None``) the approval backend.
+
+    ``backend(title, message, preview) -> (approved, feedback)``. When set, it
+    replaces the interactive stdin prompt for every approval request, so a
+    non-terminal frontend can gate file/shell operations in its own UI.
+    """
+    global _APPROVAL_BACKEND
+    _APPROVAL_BACKEND = backend
+
+
+def get_approval_backend() -> Optional[ApprovalBackend]:
+    """Return the installed approval backend, or ``None`` for stdin prompting."""
+    return _APPROVAL_BACKEND
+
+
+def _approval_message_text(content) -> str:
+    """Flatten Rich ``Text``/``str`` approval content to plain text."""
+    plain = getattr(content, "plain", None)
+    return plain if isinstance(plain, str) else str(content)
 
 
 def _deny_noninteractive_approval(title: str) -> tuple[bool, None]:
@@ -1143,6 +1178,10 @@ def _get_user_approval_impl(
 
     from code_puppy.tools.command_runner import set_awaiting_user_input
 
+    backend = get_approval_backend()
+    if backend is not None:
+        return backend(title, _approval_message_text(content), preview)
+
     if not _stdin_supports_interactive_approval():
         return _deny_noninteractive_approval(title)
 
@@ -1340,6 +1379,22 @@ async def _get_user_approval_async_impl(
     """Inner implementation of get_user_approval_async (lock-free)."""
     from code_puppy.tools.command_runner import set_awaiting_user_input
 
+    backend = get_approval_backend()
+    if backend is not None:
+        loop = asyncio.get_running_loop()
+        # Propagate the caller's context (ACP active-session routing is
+        # context-local) into the worker thread; a bare run_in_executor
+        # would lose it and route the approval to no session.
+        ctx = contextvars.copy_context()
+        return await loop.run_in_executor(
+            None,
+            ctx.run,
+            backend,
+            title,
+            _approval_message_text(content),
+            preview,
+        )
+
     if not _stdin_supports_interactive_approval():
         return _deny_noninteractive_approval(title)
 
@@ -1486,6 +1541,21 @@ async def _get_user_approval_async_impl(
     return confirmed, user_feedback
 
 
+# =============================================================================
+# Native-vs-virtual path boundary (re-exported; see tools/paths.py)
+# =============================================================================
+# ``resolve_path`` / working-directory overrides live in ``tools.paths`` so
+# the native-vs-virtual normalization policy has one home. Re-exported here
+# because ``fs_access``, ``io_backends`` docs, and the ACP session plugin all
+# reference ``code_puppy.tools.common.resolve_path``.
+from code_puppy.tools.paths import (  # noqa: E402
+    get_working_directory,
+    reset_working_directory,
+    resolve_path,
+    set_working_directory,
+)
+
+
 def atomic_write_text(
     file_path: str,
     content: str,
@@ -1552,6 +1622,43 @@ def atomic_write_text(
             os.close(dir_fd)
     except (OSError, AttributeError):
         pass  # directory fsync unsupported -- file content is still durable
+
+
+def write_project_file(
+    file_path: str, content: str, *, encoding: str = "utf-8"
+) -> None:
+    """Write a *workspace* file the agent is editing, honoring the I/O backend.
+
+    Use this (not ``atomic_write_text``) for files the agent creates or edits
+    on the user's behalf. When a ``FileSystemBackend`` is installed (e.g. an
+    editor host), the write is delegated to it so the change lands in the
+    host's diff UI; otherwise it falls back to the local atomic write.
+
+    ``encoding`` applies only to the local path -- a backend host owns its own
+    on-disk encoding (the Agent Client Protocol, for instance, is UTF-8 only),
+    so a non-default encoding cannot be honored through a backend and raises
+    ``ValueError`` instead of silently writing the wrong bytes.
+
+    Paths are normalized at the boundary via :func:`resolve_path` (native vs
+    virtual flavor), so a relative path from the model resolves against the
+    active session working directory in the backend's flavor -- the backend
+    itself still receives only absolute paths, per its contract.
+
+    Internal writes (config, session state, agent metadata) intentionally keep
+    calling ``atomic_write_text`` directly -- they are machine-local and must
+    never be rerouted to an editor workspace.
+    """
+    from code_puppy.tools.io_backends import get_filesystem_backend
+
+    backend = get_filesystem_backend()
+    if backend is not None:
+        if encoding.lower() not in ("utf-8", "utf8"):
+            raise ValueError(
+                f"filesystem backend writes are UTF-8 only; got encoding={encoding!r}"
+            )
+        backend.write_text_file(resolve_path(file_path), content)
+        return
+    atomic_write_text(resolve_path(file_path), content, encoding=encoding)
 
 
 def _normalized_similarity(left: str, right: str) -> float:

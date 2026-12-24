@@ -93,14 +93,16 @@ def test_write_to_file_returns_error_dict_on_atomic_failure(tmp_path, monkeypatc
     """The user-facing wrapper must surface failures as an error dict.
 
     The agent relies on _write_to_file returning {"error": ...} rather than
-    propagating exceptions, so a failing atomic_write_text must not crash it.
+    propagating exceptions, so a failing write_project_file must not crash it.
+    (Workspace writes go through ``write_project_file``, which delegates to
+    ``atomic_write_text`` locally; patch the boundary actually in use.)
     """
     import code_puppy.tools.file_modifications as fmod
 
     def boom(*args, **kwargs):
         raise OSError("simulated atomic write failure")
 
-    monkeypatch.setattr(fmod, "atomic_write_text", boom)
+    monkeypatch.setattr(fmod, "write_project_file", boom)
 
     p = tmp_path / "out.txt"
     result = fmod._write_to_file(None, str(p), "some content", overwrite=True)
