@@ -31,16 +31,12 @@ jobs:
       - name: Install uv
         run: pip install uv
 
-      - name: Setup uv virtual environment
-        run: uv venv
-
-      - name: Install dependencies
-        # [durable] extras pulls in dbos, required by integration test
-        # tests/integration/test_dbos_enabled.py
-        run: uv pip install -e ".[durable]"
-
-      - name: Install pexpect for integration tests
-        run: uv pip install pexpect>=4.9.0
+      - name: Sync test environment
+        # Runtime defaults stay lean. The full publish suite explicitly requests
+        # dev tooling, dbos integration support, and provider/MCP bridge extras.
+        # Pin the interpreter selected by setup-python; only-managed otherwise
+        # lets uv silently replace the 3.13 matrix target with managed 3.14.
+        run: uv sync --python 3.13 --group dev --extra durable --extra all-bridges
 
       - name: Provision CI model (lilac synthetic GLM-5.1)
         # models.json ships empty. CI gets its model from extra_models.json,
@@ -99,7 +95,7 @@ jobs:
         run: |
           echo "Running tests (including integration tests) on ${{ runner.os }} with Python ${{ matrix.python-version }}..."
           echo "Required environment variables are set (using CI fallbacks if secrets not available)"
-          uv run pytest tests/ -v --cov=code_puppy --cov-report=term-missing
+          uv run --no-sync pytest tests/ -v --cov=code_puppy --cov-report=term-missing
 
   build-publish:
     runs-on: ubuntu-latest
@@ -139,7 +135,7 @@ jobs:
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-        run: uv run twine upload --verbose dist/*
+        run: python -m twine upload --verbose dist/*
 
       - name: Push version bump and tag to GitHub
         if: ${{ success() }}
